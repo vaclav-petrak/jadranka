@@ -29,8 +29,8 @@
     "SITE_URL": "https://jadranka.vaclavp.workers.dev",
     "MAIL_FROM": "Apartmány Jadranka <rezervace@apartmanyjadranka.cz>",
     "MAIL_REPLY_TO": "info@apartmanyjadranka.cz",
-    // Turnstile test key (always passes); set the real one before deploying.
-    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+    // Turnstile widget for the pilot hostname (jadranka.vaclavp.workers.dev).
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGSh1SPuZSls1AFr",
     // Cloudflare Access (back-office): team domain + application AUD tag.
     "ACCESS_TEAM_DOMAIN": "",
     "ACCESS_AUD": "",
