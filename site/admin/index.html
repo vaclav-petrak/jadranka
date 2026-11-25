@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Správa — Apartmány Jadranka</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Jadranka <span>správa</span></div>
+    <nav class="tabs" aria-label="Sekce">
+      <a href="#prehled" data-tab="prehled">Přehled</a>
+      <a href="#rezervace" data-tab="rezervace">Rezervace</a>
+      <a href="#cenik" data-tab="cenik">Ceník</a>
+      <a href="#fotky" data-tab="fotky">Fotky</a>
+      <a href="#nastaveni" data-tab="nastaveni">Nastavení</a>
+      <a href="#emaily" data-tab="emaily">E-maily</a>
+    </nav>
+    <div class="who" id="who"></div>
+  </header>
+
+  <main id="view"></main>
+
+  <!-- Reservation detail (slide-in panel) -->
+  <aside class="drawer" id="drawer" hidden aria-label="Detail rezervace">
+    <div class="drawer-inner" id="drawer-body"></div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <!-- Generic modal (forms, email preview) -->
+  <div class="modal" id="modal" hidden role="dialog" aria-modal="true">
+    <div class="modal-card" id="modal-body"></div>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="admin.js"></script>
+</body>
+</html>

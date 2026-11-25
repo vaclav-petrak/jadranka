@@ -27,8 +27,8 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
 
-ROOT = Path(__file__).resolve().parent
-OUT = ROOT / "texty-web-jadranka.docx"
+ROOT = Path(__file__).resolve().parent / "site"
+OUT = ROOT.parent / "texty-web-jadranka.docx"
 GENERATED = "16. 7. 2026"
 
 LABEL_GRAY = RGBColor(0x99, 0x99, 0x99)

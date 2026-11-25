@@ -1,3 +1,17 @@
+// Page language (the English version lives under /en/ with lang="en")
+const PAGE_EN = document.documentElement.lang === 'en';
+const photoLabel = (i, n) => (PAGE_EN ? `Photo ${i}` : `Fotka ${i}`) + (n ? (PAGE_EN ? ` of ${n}` : ` z ${n}`) : '');
+
+// CZ ⇄ EN switch: point it at the same page in the other language (same file names).
+function bindLangSwitch(root) {
+  root.querySelectorAll('[data-lang-switch]').forEach((a) => {
+    const path = location.pathname;
+    const target = PAGE_EN ? (path.replace(/^\/en(?=\/|$)/, '') || '/') : (path === '/' ? '/en/' : '/en' + path);
+    a.href = target + location.hash;
+  });
+}
+bindLangSwitch(document);
+
 // Sticky nav style on scroll
 function initStickyNav() {
   const nav = document.getElementById('nav');
@@ -19,6 +33,7 @@ if (navMount) {
     .then((html) => {
       navMount.innerHTML = html.replaceAll('__CTA__', navMount.dataset.cta || 'index.html#kalendar');
       bindSmoothScroll(navMount); // so an injected in-page "#kalendar" CTA smooth-scrolls
+      bindLangSwitch(navMount);
     });
 }
 
@@ -117,7 +132,7 @@ if (lb) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'lightbox-thumb';
-      b.setAttribute('aria-label', img.alt || ('Fotka ' + (i + 1)));
+      b.setAttribute('aria-label', img.alt || photoLabel(i + 1));
       const t = document.createElement('img');
       t.src = img.src;
       t.alt = '';
@@ -241,7 +256,7 @@ document.querySelectorAll('[data-carousel]').forEach((root) => {
   const dots = slides.map((_, i) => {
     const dot = document.createElement('button');
     dot.className = 'feat-dot';
-    dot.setAttribute('aria-label', `Fotka ${i + 1} z ${slides.length}`);
+    dot.setAttribute('aria-label', photoLabel(i + 1, slides.length));
     dot.addEventListener('click', () => goTo(i));
     dotsWrap.appendChild(dot);
     return dot;

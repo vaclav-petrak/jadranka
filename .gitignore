@@ -1,2 +1,5 @@
 .DS_Store
 texty-web-jadranka.docx
+worker/node_modules
+worker/.wrangler
+worker/.dev.vars

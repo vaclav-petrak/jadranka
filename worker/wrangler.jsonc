@@ -1,0 +1,43 @@
+// Apartmány Jadranka — one Worker serves the static site, the API and the back-office.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jadranka",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    // The public site lives in ../site (the repo root holds tools and this Worker).
+    "directory": "../site",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    // Only these paths run the Worker; photos/css/js are served directly.
+    "run_worker_first": [
+      "/api/*", "/r/*", "/admin", "/admin/*", "/media/*", "/qr/*",
+      "/", "/*.html", "/index", "/apartman-*", "/studio-6", "/podminky", "/en", "/en/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "jadranka",
+      // Replace with the id printed by `wrangler d1 create jadranka` before deploying.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "jadranka-media" }],
+  "triggers": { "crons": ["17 * * * *"] },
+  "vars": {
+    "SITE_URL": "https://apartmanyjadranka.cz",
+    "MAIL_FROM": "Apartmány Jadranka <rezervace@apartmanyjadranka.cz>",
+    "MAIL_REPLY_TO": "info@apartmanyjadranka.cz",
+    // Turnstile test key (always passes); set the real one before deploying.
+    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+    // Cloudflare Access (back-office): team domain + application AUD tag.
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+    // "1" while the site runs on the workers.dev pilot: search engines must not index it.
+    // Set to "0" when apartmanyjadranka.cz is attached.
+    "NOINDEX": "1"
+  }
+  // Secrets (wrangler secret put …): LINK_SECRET, TURNSTILE_SECRET, RESEND_API_KEY
+}

@@ -124,6 +124,18 @@ img {
   color: var(--terracotta);
 }
 
+.nav-links a.nav-lang {
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+  padding: .3rem .55rem;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  opacity: .85;
+}
+
+.nav-links a.nav-lang:hover { opacity: 1; }
+
 .nav-cta {
   background: var(--terracotta) !important;
   color: var(--white) !important;
@@ -693,7 +705,7 @@ section {
 .gallery-card-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(0deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.1) 50%, transparent 100%);
+  background: linear-gradient(0deg, rgba(0,0,0,.8) 0%, rgba(0,0,0,.4) 45%, transparent 85%);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -702,7 +714,7 @@ section {
 }
 
 .gallery-card:hover .gallery-card-overlay {
-  background: linear-gradient(0deg, rgba(0,0,0,.65) 0%, rgba(0,0,0,.15) 50%, transparent 100%);
+  background: linear-gradient(0deg, rgba(0,0,0,.85) 0%, rgba(0,0,0,.45) 45%, transparent 85%);
 }
 
 .gallery-card-title {
@@ -711,6 +723,7 @@ section {
   font-weight: 400;
   color: var(--white);
   margin-bottom: .25rem;
+  text-shadow: 0 1px 6px rgba(0,0,0,.55);
 }
 
 .gallery-card-count {
@@ -718,6 +731,7 @@ section {
   color: rgba(255,255,255,.8);
   letter-spacing: .03em;
   transition: color .3s;
+  text-shadow: 0 1px 4px rgba(0,0,0,.5);
 }
 
 .gallery-card:hover .gallery-card-count {
@@ -729,6 +743,7 @@ section {
   line-height: 1.4;
   color: rgba(255,255,255,.85);
   max-width: 30ch;
+  text-shadow: 0 1px 4px rgba(0,0,0,.5);
 }
 
 /* ============================================================
@@ -971,7 +986,7 @@ section {
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: rgba(255, 255, 255, .97);
+  background: #fff;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1373,6 +1388,17 @@ section {
   opacity: .6;
 }
 
+/* Occupied / off-season day that can still be chosen as the departure day */
+.cal-day.checkout {
+  cursor: pointer;
+  background: linear-gradient(135deg, var(--white) 50%, var(--terracotta-light) 50%);
+  color: var(--ink);
+}
+
+.cal-day.checkout:hover {
+  background: linear-gradient(135deg, var(--sea-light) 50%, var(--terracotta-light) 50%);
+}
+
 .cal-day.available:focus-visible,
 .cal-nav button:focus-visible {
   outline: 2px solid var(--sea);
@@ -1549,6 +1575,14 @@ section {
 
 .res-full {
   grid-column: 1 / -1;
+}
+
+.res-error {
+  padding: .75rem 1rem;
+  background: var(--terracotta-light);
+  color: var(--terracotta);
+  font-size: .85rem;
+  border-radius: 4px;
 }
 
 .res-consent {
@@ -2236,7 +2270,7 @@ footer a:hover {
    Responsive
    ============================================================ */
 @media (max-width: 768px) {
-  .nav-links a:not(.nav-cta) { display: none; }
+  .nav-links a:not(.nav-cta):not(.nav-lang) { display: none; }
   .hero-content { padding: 0 1.5rem 4rem; }
   section { padding: 4rem 1.5rem; }
   .about-grid { grid-template-columns: 1fr; gap: 2rem; }
