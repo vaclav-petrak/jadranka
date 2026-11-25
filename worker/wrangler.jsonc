@@ -32,8 +32,8 @@
     // Turnstile widget for the pilot hostname (jadranka.vaclavp.workers.dev).
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGSh1SPuZSls1AFr",
     // Cloudflare Access (back-office): team domain + application AUD tag.
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": "",
+    "ACCESS_TEAM_DOMAIN": "apartmany-jadranka.cloudflareaccess.com",
+    "ACCESS_AUD": "670c5e5d850098ccde093574815b990ba228ad18f374b27794e623c76b74b500",
     // "1" while the site runs on the workers.dev pilot: search engines must not index it.
     // Set to "0" when apartmanyjadranka.cz is attached.
     "NOINDEX": "1"
