@@ -19,15 +19,14 @@
     {
       "binding": "DB",
       "database_name": "jadranka",
-      // Replace with the id printed by `wrangler d1 create jadranka` before deploying.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "f2b96cc7-3b27-440f-b39a-3c98e256c2c5",
       "migrations_dir": "migrations"
     }
   ],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "jadranka-media" }],
   "triggers": { "crons": ["17 * * * *"] },
   "vars": {
-    "SITE_URL": "https://apartmanyjadranka.cz",
+    "SITE_URL": "https://jadranka.vaclavp.workers.dev",
     "MAIL_FROM": "Apartmány Jadranka <rezervace@apartmanyjadranka.cz>",
     "MAIL_REPLY_TO": "info@apartmanyjadranka.cz",
     // Turnstile test key (always passes); set the real one before deploying.
