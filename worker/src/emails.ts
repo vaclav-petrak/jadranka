@@ -3,7 +3,7 @@
 // Every template returns { subject, html, text }.
 import type { Lang, Reservation } from './env';
 import type { Settings } from './settings';
-import { depositCzk } from './payments';
+import { depositCzk, rateInfo } from './payments';
 
 export interface MailContent { subject: string; html: string; text: string }
 
@@ -42,6 +42,13 @@ export const fmtEurL = (n: number, lang: Lang) => lang === 'en'
 export const fmtCzkL = (n: number, lang: Lang) => lang === 'en'
   ? `CZK ${Math.round(n).toLocaleString('en-GB')}`
   : `${Math.round(n).toLocaleString('cs-CZ')} Kč`;
+/** "1 € = 24,47 Kč (ze dne 23. 12. 2026)"; the date is left out when unknown. */
+export function fmtRate({ rate, date }: { rate: number; date: string | null }, lang: Lang): string {
+  const n = rate.toLocaleString(lang === 'en' ? 'en-GB' : 'cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+  return lang === 'en'
+    ? `€1 = CZK ${n}${date ? ` (as of ${fmtDate(date, lang)})` : ''}`
+    : `1 € = ${n} Kč${date ? ` (ze dne ${fmtDate(date, lang)})` : ''}`;
+}
 /** "Apartmán 1" → "Apartment 1" for English emails. */
 export const aptName = (label: string, lang: Lang) => lang === 'en' ? label.replace(/^Apartmán\b/, 'Apartment') : label;
 
@@ -60,7 +67,7 @@ const S = {
     canReply: 'Na tento e-mail můžete přímo odpovědět.',
     vs: 'Variabilní symbol', due: 'Splatnost', amount: 'Částka', holder: 'Příjemce', accNo: 'Číslo účtu',
     payEur: 'Platba v eurech', payCzk: 'Platba v korunách',
-    rateNote: (rate: string) => `Částka v korunách je přepočtena kurzem ${rate} Kč/€.`,
+    rateNote: (rate: string) => `Částka v korunách je přepočtena kurzem ${rate}.`,
     qrEur: 'QR platba v EUR', qrCzk: 'QR platba v Kč',
     noAccounts: 'Platební údaje vám zašleme v samostatném e-mailu.',
     remainder: (x: string) => `Zbytek ceny (${x}) doplatíte na místě, nejpozději v den odjezdu do 10:00.`,
@@ -107,7 +114,7 @@ const S = {
     canReply: 'You can reply directly to this email.',
     vs: 'Payment reference (variable symbol)', due: 'Due date', amount: 'Amount', holder: 'Beneficiary', accNo: 'Account number',
     payEur: 'Payment in euros', payCzk: 'Payment in Czech crowns',
-    rateNote: (rate: string) => `The CZK amount is converted at ${rate} CZK/€.`,
+    rateNote: (rate: string) => `The CZK amount is converted at the exchange rate ${rate}.`,
     qrEur: 'QR payment in EUR', qrCzk: 'QR payment in CZK',
     noAccounts: 'We will send you the payment details in a separate email.',
     remainder: (x: string) => `The rest of the price (${x}) is paid on site, at the latest on the day of departure by 10 am.`,
@@ -240,10 +247,10 @@ function paymentBlock(c: MailCtx, links: PaymentLinks): { html: string; text: st
       ...(s.account_czk ? [[t.accNo, esc(s.account_czk)] as [string, string]] : []),
       ...(s.iban_czk ? [['IBAN', esc(s.iban_czk)] as [string, string]] : []),
     ];
-    const rate = (r.rate_czk ?? s.eur_czk).toFixed(3);
+    const rateNote = t.rateNote(fmtRate(rateInfo(r, s), lang));
     parts.push(`<h3 style="margin:16px 0 6px;font-size:15px">${esc(t.payCzk)}</h3>${table(rows)}${qr(links.qrCzk, t.qrCzk)}` +
-      `<p style="margin:0 0 14px;font-size:13px;color:${C.inkLight}">${esc(t.rateNote(lang === 'cs' ? rate.replace('.', ',') : rate))}</p>`);
-    textParts.push(`\n${t.payCzk}\n${textTable(rows)}`);
+      `<p style="margin:0 0 14px;font-size:13px;color:${C.inkLight}">${esc(rateNote)}</p>`);
+    textParts.push(`\n${t.payCzk}\n${textTable(rows)}\n${rateNote}`);
   }
   if (!s.iban_eur && !s.account_czk && !s.iban_czk) {
     parts.push(p(t.noAccounts));
@@ -304,7 +311,9 @@ export function guestPaid(c: MailCtx): MailContent {
   const lang = r.lang, t = S[lang];
   const paid = r.paid_currency === 'CZK' ? fmtCzkL(r.paid_amount ?? 0, lang) : fmtEurL(r.paid_amount ?? r.deposit_eur, lang);
   return guestMail(c, t.paidSubject(stayShort(c, lang)), t.paidTitle, [
-    para(t.paidIntro(paid)), rowsPart(stayRows(c, lang)), para(t.paidRest(fmtEurL(r.total_eur - r.deposit_eur, lang))),
+    para(t.paidIntro(paid)),
+    ...(r.paid_currency === 'CZK' ? [para(t.rateNote(fmtRate(rateInfo(r, c.settings), lang)))] : []),
+    rowsPart(stayRows(c, lang)), para(t.paidRest(fmtEurL(r.total_eur - r.deposit_eur, lang))),
   ], t.signoff);
 }
 

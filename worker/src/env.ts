@@ -47,6 +47,7 @@ export interface Reservation {
   source: 'web' | 'manual' | 'block';
   deposit_due: string | null;
   rate_czk: number | null;
+  rate_date: string | null;   // day the locked rate is from
   paid_amount: number | null;
   paid_currency: 'EUR' | 'CZK' | null;
   paid_at: string | null;

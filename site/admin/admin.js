@@ -1,5 +1,5 @@
 /* Back-office — vanilla JS, talks to /api/admin/*.
-   Views: #prehled (board + to-resolve), #rezervace, #cenik, #fotky, #nastaveni, #emaily.
+   Views: #prehled (board + to-resolve), #rezervace, #hoste, #cenik, #fotky, #nastaveni, #emaily.
    #r=ID opens a reservation's detail panel (used by links in host emails). */
 (function () {
   'use strict';
@@ -40,6 +40,8 @@
   const fmtTime = ts => ts ? new Date(ts).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   const eur = n => `${Number(n || 0).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} €`;
   const czk = n => `${Math.round(n || 0).toLocaleString('cs-CZ')} Kč`;
+  // "1 € = 24,47 Kč (ze dne 23. 12. 2026)"
+  const rateText = ({ rate, date }) => `1 € = ${Number(rate).toLocaleString('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} Kč${date ? ` (ze dne ${fmt(date)})` : ''}`;
   const nights = n => `${n} ${n === 1 ? 'noc' : n >= 2 && n <= 4 ? 'noci' : 'nocí'}`;
   const DOW = ['Ne', 'Po', 'Út', 'St', 'Čt', 'Pá', 'So'];
 
@@ -121,7 +123,7 @@
 
   // ---- Router --------------------------------------------------------------
 
-  const VIEWS = { prehled: renderBoardView, rezervace: renderList, cenik: renderPricing, fotky: renderPhotos, nastaveni: renderSettings, emaily: renderEmails };
+  const VIEWS = { prehled: renderBoardView, rezervace: renderList, hoste: renderGuests, cenik: renderPricing, fotky: renderPhotos, nastaveni: renderSettings, emaily: renderEmails };
   let currentTab = null;
 
   function route() {
@@ -233,7 +235,7 @@
       const dow = dt.getUTCDay();
       const cls = [(dow === 0 || dow === 6) ? 'we' : '', d === board.today ? 'today' : '', d < board.today ? 'past' : '',
         dt.getUTCDate() === 1 ? 'mstart' : ''].join(' ');
-      parts.push(`<div class="date ${cls}" style="grid-row:${row}" data-day="${d}" title="${fmt(d)}"><span class="dow">${DOW[dow]}</span>${dt.getUTCDate()}</div>`);
+      parts.push(`<div class="date ${cls}" style="grid-row:${row}" data-day="${d}" title="${fmt(d)}"><span class="dow">${DOW[dow]}</span>${fmtShort(d)}</div>`);
       apts.forEach((a, i) => parts.push(`<div class="cell ${cls}" style="grid-row:${row};grid-column:${i + 2}" data-apt="${a.id}" data-day="${d}"></div>`));
       row++;
     }
@@ -268,7 +270,8 @@
     const wrap = $('#board-wrap');
     const el = wrap && wrap.querySelector(`.date[data-day="${day}"]`);
     if (!el) return;
-    wrap.scrollTo({ top: Math.max(0, el.offsetTop - 120), behavior: smooth ? 'smooth' : 'auto' });
+    // 118 = the 40px header + three whole 26px rows, so no day is cut off at the top.
+    wrap.scrollTo({ top: Math.max(0, el.offsetTop - 118), behavior: smooth ? 'smooth' : 'auto' });
   }
 
   function bindBoard(board) {
@@ -345,7 +348,7 @@
         <div class="full guest-fields grid-form">
           <label class="field">Jméno<input name="name" autocomplete="off"></label>
           <label class="field">E-mail<input type="email" name="email" autocomplete="off"></label>
-          <label class="field">Telefon<input name="phone" autocomplete="off"></label>
+          <label class="field">Telefon<input name="phone" autocomplete="off" placeholder="+420 777 123 456"></label>
           <label class="field">Jazyk e-mailů<select name="lang"><option value="cs">čeština</option><option value="en">angličtina</option></select></label>
           <label class="field">Cena celkem (€)<input type="number" name="total_eur" min="0" step="1" placeholder="podle ceníku"><span class="muted small" style="font-weight:400">Prázdné = podle ceníku. Pro roky bez ceníku vyplňte.</span></label>
           <label class="field">Stav
@@ -445,6 +448,7 @@
     if (r.status === 'approved') {
       actionPanel.push(`<div class="panel ${r.overdue ? 'warn' : 'highlight'}"><h3>${r.overdue ? 'Záloha je po splatnosti' : 'Čekáme na zálohu'}</h3>
         <p class="small">Záloha <strong>${eur(r.deposit_eur)}</strong> (nebo ${czk(r.deposit_czk)}), VS <strong>${esc(r.vs)}</strong>, splatnost <strong>${fmt(r.deposit_due)}</strong>${r.reminded_at ? ` · připomínka odeslána ${fmtTime(r.reminded_at)}` : ''}.</p>
+        <p class="small">Kurz: <strong>${rateText(r.rate)}</strong>.</p>
         <div class="actions"><button class="btn btn-paid" data-act="paid">Záloha přišla</button>
         <button class="btn btn-outline" data-act="resend">Znovu poslat platební údaje</button>
         <button class="btn btn-danger" data-act="cancel">${r.overdue ? 'Zrušit (nezaplaceno)' : 'Zrušit rezervaci'}</button></div></div>`);
@@ -454,6 +458,7 @@
       const keep = Math.min(s.feeEur, r.paid_currency === 'EUR' ? r.paid_amount : r.deposit_eur);
       actionPanel.push(`<div class="panel"><h3>Záloha zaplacena</h3>
         <p class="small">Přijato ${r.paid_currency === 'CZK' ? czk(r.paid_amount) : eur(r.paid_amount)} dne ${fmt(r.paid_at)}. Na místě doplatí ${eur(remainder)}.</p>
+        <p class="small">Kurz: <strong>${rateText(r.rate)}</strong>.</p>
         <p class="small" style="margin-bottom:0">${s.daysBefore < 0 ? 'Pobyt už začal' : `Kdyby host zrušil dnes (${s.daysBefore === 0 ? 'v den příjezdu' : `${s.daysBefore} ${s.daysBefore === 1 ? 'den' : s.daysBefore <= 4 ? 'dny' : 'dní'} před příjezdem`})`}: nevratné <strong>${Math.round(s.share * 100)} % zálohy</strong> (${eur(s.feeEur)}), vrátit ${eur(Math.max(0, r.deposit_eur - keep))}.</p>
         <div class="storno-meter"><div style="width:${Math.round(s.share * 100)}%"></div></div>
         ${s.next ? `<p class="small muted">Od ${fmt(s.next.date)} bude nevratné ${Math.round(s.next.share * 100)} %.</p>` : ''}
@@ -480,6 +485,7 @@
         <dt>Termín</dt><dd>${fmt(r.arrival)} – ${fmt(r.departure)} · ${nights(r.nights)}</dd>
         ${isBlock ? '' : `
         <dt>Cena</dt><dd>${eur(r.total_eur)} · záloha ${eur(r.deposit_eur)} (${czk(r.deposit_czk)})</dd>
+        ${r.rate.locked || r.status === 'pending' ? `<dt>Kurz</dt><dd>${rateText(r.rate)}<br><span class="muted small">${r.rate.locked ? 'zafixován při potvrzení' : 'aktuální, zafixuje se při potvrzení'}</span></dd>` : ''}
         <dt>E-mail</dt><dd>${r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : '—'}</dd>
         <dt>Telefon</dt><dd>${r.phone ? `<a href="tel:${esc(r.phone.replace(/\s/g, ''))}">${esc(r.phone)}</a>` : '—'}</dd>`}
         ${r.host_note ? `<dt>Poznámka</dt><dd style="white-space:pre-wrap">${esc(r.host_note)}</dd>` : ''}
@@ -601,7 +607,7 @@
           <label class="field">Měna<select name="currency"><option value="EUR">EUR</option><option value="CZK">CZK</option></select></label>
           <label class="field">Částka<input type="number" name="amount" step="0.01" value="${r.deposit_eur}"></label>
           <label class="field">Datum<input type="date" name="date" value="${iso(new Date())}"></label></div>
-          <p class="muted small">Očekáváno ${eur(r.deposit_eur)} nebo ${czk(r.deposit_czk)}. Host dostane potvrzení o přijetí zálohy.</p>`,
+          <p class="muted small">Očekáváno ${eur(r.deposit_eur)} nebo ${czk(r.deposit_czk)}, kurz ${rateText(r.rate)}. Host dostane potvrzení o přijetí zálohy.</p>`,
       });
       if (input) body = { amount: Number(input.amount), currency: input.currency, date: input.date, notify: input.notify };
       path = 'paid';
@@ -671,6 +677,108 @@
     let t;
     $('#f-q').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { listFilter.q = e.target.value; load(); }, 250); });
     load().catch(e => { $('#list-body').innerHTML = `<div class="card empty">${esc(e.message)}</div>`; });
+  }
+
+  // ---- Guests ----------------------------------------------------------------
+
+  const countryNames = new Intl.DisplayNames(['cs'], { type: 'region' });
+  const GUEST_FILTERS = {
+    all: ['Všichni', () => true],
+    next: ['Přijedou', g => g.stays.some(s => !s.past)],
+    past: ['Už u nás byli', g => g.past_count > 0],
+    back: ['Vracejí se', g => g.stays.length > 1],
+  };
+  let guestFilter = { kind: 'all', q: '' };
+
+  async function renderGuests() {
+    view.innerHTML = '<div class="loading">Načítám…</div>';
+    let guests, countries;
+    try {
+      const [data, pricing] = await Promise.all([api('/guests'), store.apartments.length ? null : api('/pricing')]);
+      ({ guests, countries } = data);
+      if (pricing) store.apartments = pricing.apartments;
+    } catch (e) { view.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; return; }
+    if (currentTab !== 'hoste') return;
+
+    view.innerHTML = `
+      <div class="section-head"><h2>Hosté</h2><span class="muted small" id="g-count"></span></div>
+      <div class="row" style="margin-bottom:1rem">
+        <input id="g-q" type="search" placeholder="Hledat jméno, e-mail, telefon, poznámku…" aria-label="Hledat hosta" style="flex:1;min-width:200px;max-width:340px" value="${esc(guestFilter.q)}">
+        ${Object.entries(GUEST_FILTERS).map(([k, [label]]) => `<button type="button" class="btn btn-outline btn-sm toggle" data-kind="${k}">${label}</button>`).join('')}
+      </div>
+      <div id="g-body" class="table-scroll"></div>`;
+
+    const stay = s => s ? `${fmt(s.arrival)} – ${fmt(s.departure)}<br><span class="muted small">${esc(store.aptLabel(s.apartment_id))}</span>` : '—';
+    const draw = () => {
+      const q = guestFilter.q.trim().toLowerCase();
+      const digits = /^[\d\s+]+$/.test(q) ? q.replace(/\s/g, '') : '';
+      const rows = guests.filter(g => GUEST_FILTERS[guestFilter.kind][1](g)
+        && (`${g.name} ${g.email} ${g.phone} ${g.note} ${g.nationality ? countryNames.of(g.nationality) : ''}`.toLowerCase().includes(q)
+          || (digits && g.phone.replace(/\s/g, '').includes(digits))));
+      $$('[data-kind]', view).forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === guestFilter.kind));
+      $('#g-count').textContent = `Zobrazeno: ${rows.length} z ${guests.length}`;
+      $('#g-body').innerHTML = rows.length ? `<table class="list"><thead><tr>
+          <th>Host</th><th>Národnost</th><th>Kontakt</th><th class="num">Proběhlé pobyty</th><th>Naposledy</th><th>Příště</th><th class="num">Celkem</th></tr></thead><tbody>
+        ${rows.map(g => `<tr data-guest="${guests.indexOf(g)}">
+          <td><button type="button" class="btn-link">${esc(g.name || 'Bez jména')}</button> ${langBadge(g)}${g.note ? `<br><span class="muted small">${esc(g.note.length > 60 ? g.note.slice(0, 60) + '…' : g.note)}</span>` : ''}</td>
+          <td>${g.nationality ? `<span title="${esc(countryNames.of(g.nationality))}${g.nationality_set ? '' : ' — odhad podle předvolby'}">${g.nationality}${g.nationality_set ? '' : ' <span class="muted small">odhad</span>'}</span>` : '—'}</td>
+          <td>${g.email ? `<a href="mailto:${esc(g.email)}">${esc(g.email)}</a><br>` : ''}${esc(g.phone) || (g.email ? '' : '—')}</td>
+          <td class="num">${g.past_count}</td>
+          <td>${stay(g.stays.filter(s => s.past).pop())}</td>
+          <td>${stay(g.stays.find(s => !s.past))}</td>
+          <td class="num">${eur(g.past_total_eur)}</td></tr>`).join('')}
+        </tbody></table>` : '<div class="card empty">Nikdo neodpovídá hledání.</div>';
+    };
+    draw();
+    $('#g-q').addEventListener('input', e => { guestFilter.q = e.target.value; draw(); });
+    $$('[data-kind]', view).forEach(b => b.addEventListener('click', () => { guestFilter.kind = b.dataset.kind; draw(); }));
+    $('#g-body').addEventListener('click', e => {
+      const tr = e.target.closest('[data-guest]');
+      if (tr && !e.target.closest('a')) openGuest(guests[Number(tr.dataset.guest)], countries);
+    });
+  }
+
+  function openGuest(g, countries) {
+    drawerId = null;
+    drawer.hidden = false;
+    scrim.hidden = false;
+    const options = countries.map(code => [code, countryNames.of(code)]).sort((a, b) => a[1].localeCompare(b[1], 'cs'));
+    drawerBody.innerHTML = `
+      <button class="close" aria-label="Zavřít">×</button>
+      <h2>${esc(g.name || 'Bez jména')}</h2>
+      <div class="row">${langBadge(g)}</div>
+      <dl class="kv">
+        <dt>E-mail</dt><dd>${g.email ? `<a href="mailto:${esc(g.email)}">${esc(g.email)}</a>` : '—'}</dd>
+        <dt>Telefon</dt><dd>${g.phone ? `<a href="tel:${esc(g.phone.replace(/\s/g, ''))}">${esc(g.phone)}</a>` : '—'}</dd>
+        <dt>Proběhlé pobyty</dt><dd>${g.past_count} · celkem ${eur(g.past_total_eur)}</dd>
+      </dl>
+      <form id="guest-form" class="panel">
+        <label class="field">Národnost
+          <select name="nationality">
+            <option value="">${g.nationality_estimate ? `${esc(countryNames.of(g.nationality_estimate))} (odhad podle předvolby)` : 'Neznámá (telefon nemá předvolbu)'}</option>
+            ${options.map(([code, label]) => `<option value="${code}" ${g.nationality_set && g.nationality === code ? 'selected' : ''}>${esc(label)} (${code})</option>`).join('')}
+          </select></label>
+        <label class="field" style="margin-top:.7rem">Poznámka o hostovi
+          <textarea name="note" maxlength="5000" placeholder="Např. jezdí se psem, chce přízemí">${esc(g.note)}</textarea></label>
+        <div class="actions"><button class="btn btn-sm">Uložit</button><span class="muted small">Poznámku vidíte jen vy, host ne.</span></div>
+      </form>
+      <div class="panel"><h3>Pobyty</h3>
+        ${[...g.stays].reverse().map(s => `<button type="button" class="todo-item" data-stay="${s.id}">
+          <strong>${fmt(s.arrival)} – ${fmt(s.departure)}</strong>
+          <span class="meta">${esc(store.aptLabel(s.apartment_id))} · ${eur(s.total_eur)} ${badge(s)}</span></button>`).join('')}
+      </div>`;
+    $('.close', drawerBody).onclick = closeDrawer;
+    $$('[data-stay]', drawerBody).forEach(b => b.addEventListener('click', () => openDrawer(Number(b.dataset.stay))));
+    $('#guest-form', drawerBody).addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = e.target;
+      try {
+        await api('/guests', { method: 'PUT', body: { key: g.key, nationality: f.nationality.value || null, note: f.note.value } });
+        toast('Uloženo.');
+        closeDrawer();
+        renderGuests();
+      } catch (err) { toast(err.message, true); }
+    });
   }
 
   // ---- Pricing -------------------------------------------------------------

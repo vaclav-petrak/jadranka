@@ -11,6 +11,7 @@ import { admin } from './admin';
 import { hostLink } from './hostlink';
 import { rewriteHtml } from './rewrite';
 import { runCron } from './cron';
+import { PHONE_ERROR, validPhone } from './phone';
 import * as R from './reservations';
 
 type Ctx = { Bindings: Env; Variables: { admin: string } };
@@ -59,9 +60,10 @@ app.post('/api/reservations', async c => {
   if (b.website) return c.json({ ok: true });   // honeypot: bots fill every field
   const s = (k: string, max: number) => (typeof b[k] === 'string' ? (b[k] as string).trim().slice(0, max) : '');
   const name = s('name', 200), email = s('email', 200), phone = s('phone', 50), message = s('message', 3000);
-  if (!name || !EMAIL_RE.test(email) || phone.replace(/[^\d]/g, '').length < 9 || b.consent !== true) {
+  if (!name || !EMAIL_RE.test(email) || !phone || b.consent !== true) {
     return c.json({ error: 'Vyplňte prosím jméno, e-mail, telefon a souhlas s podmínkami.', code: 'invalid' }, 400);
   }
+  if (!validPhone(phone)) return c.json({ error: PHONE_ERROR, code: 'phone' }, 400);
   if (!isIsoDate(b.from) || !isIsoDate(b.to)) return c.json({ error: 'Neplatný termín.' }, 400);
   if (!await turnstileOk(c.env, s('turnstileToken', 4096), c.req.header('CF-Connecting-IP') ?? null)) {
     return c.json({ error: 'Ověření proti robotům selhalo. Obnovte prosím stránku a zkuste to znovu.', code: 'captcha' }, 400);

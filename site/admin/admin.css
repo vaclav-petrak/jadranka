@@ -79,6 +79,7 @@ main { padding: 1.25rem; max-width: 1400px; margin: 0 auto; }
 .btn:disabled { opacity: .5; cursor: default; }
 .btn-outline { background: var(--white); color: var(--sea); border-color: var(--stone); }
 .btn-outline:hover { background: var(--sea-light); }
+.btn.toggle[aria-pressed="true"] { background: var(--sea-deep); color: var(--white); }
 .btn-danger { background: var(--terracotta); }
 .btn-danger:hover { background: #a8553a; }
 .btn-paid { background: var(--st-paid); }
@@ -146,6 +147,7 @@ label.check { display: flex; gap: .45rem; align-items: center; font-size: .88rem
 .board {
   display: grid; position: relative;
   grid-template-columns: var(--date-w) repeat(var(--apts), minmax(130px, 1fr));
+  grid-template-rows: 40px;          /* header; must match .hd height */
   grid-auto-rows: var(--row-h);
   min-width: calc(var(--date-w) + var(--apts) * 130px);
 }

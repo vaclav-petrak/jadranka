@@ -7,6 +7,7 @@ import { depositFor, loadPricing, quote } from './pricing';
 import { loadSettings } from './settings';
 import { sendMail } from './email';
 import * as T from './emails';
+import { moveProfile } from './guests';
 import { expIn, signLink } from './tokens';
 
 const ACTIVE_SQL = ACTIVE_STATUSES.map(s => `'${s}'`).join(', ');
@@ -93,8 +94,8 @@ export async function createReservation(env: Env, input: NewReservation, actor: 
   // Single statement: the insert only happens when no active stay overlaps.
   const row = await db.prepare(
     `INSERT INTO reservations (apartment_id, arrival, departure, nights, total_eur, deposit_eur,
-       name, email, phone, message, status, source, deposit_due, rate_czk, host_note, lang, created_at, updated_at)
-     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+       name, email, phone, message, status, source, deposit_due, rate_czk, rate_date, host_note, lang, created_at, updated_at)
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
      WHERE NOT EXISTS (
        SELECT 1 FROM reservations WHERE apartment_id = ? AND status IN (${ACTIVE_SQL})
        AND arrival < ? AND departure > ?)
@@ -105,6 +106,7 @@ export async function createReservation(env: Env, input: NewReservation, actor: 
     input.status, input.source,
     isApproved ? addDays(todayPrague(), settings.deposit_days) : null,
     isApproved ? settings.eur_czk : null,
+    isApproved ? settings.eur_czk_date || null : null,
     input.host_note ?? '', input.lang ?? 'cs', now, now,
     input.apartment_id, input.departure, input.arrival,
   ).first<{ id: number }>();
@@ -192,8 +194,8 @@ export const STATUS_LABELS: Record<Status, string> = {
 
 export async function approve(env: Env, id: number, actor: string, message = '', sendEmail = true) {
   const s = await loadSettings(env.DB);
-  const ok = await transition(env.DB, id, ['pending'], 'status = ?, deposit_due = ?, rate_czk = ?',
-    ['approved', addDays(todayPrague(), s.deposit_days), s.eur_czk]);
+  const ok = await transition(env.DB, id, ['pending'], 'status = ?, deposit_due = ?, rate_czk = ?, rate_date = ?',
+    ['approved', addDays(todayPrague(), s.deposit_days), s.eur_czk, s.eur_czk_date || null]);
   const r = await requireTransition(env.DB, id, ok);
   await logEvent(env.DB, id, 'approved', actor, message);
   if (sendEmail) await notify(env, r, 'guest_approved', message);
@@ -271,6 +273,7 @@ export async function editReservation(env: Env, id: number, actor: string, e: Ed
        deposit_due = ?, name = ?, email = ?, phone = ?, host_note = ?, lang = ?, updated_at = ? WHERE id = ?`,
   ).bind(next.apartment_id, next.arrival, next.departure, next.nights, next.total_eur, next.deposit_eur,
     next.deposit_due, next.name, next.email, next.phone, next.host_note, next.lang, nowIso(), id).run();
+  await moveProfile(env.DB, r, next);
   const changes = Object.keys(e).filter(k => (e as Record<string, unknown>)[k] !== undefined
     && (e as Record<string, unknown>)[k] !== (r as unknown as Record<string, unknown>)[k]);
   if (changes.length) await logEvent(env.DB, id, 'edited', actor, `Změněno: ${changes.join(', ')}`);

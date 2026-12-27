@@ -4,6 +4,7 @@ import { quote, displayYear, type PricingConfig } from '../src/pricing';
 import { signLink, verifyLink } from '../src/tokens';
 import { parseCnbRate, spaydPayload, epcPayload, ascii } from '../src/payments';
 import { addDays, daysBetween, nightsCz } from '../src/dates';
+import { phoneCountry, validPhone } from '../src/phone';
 import type { Reservation } from '../src/env';
 import type { Settings } from '../src/settings';
 
@@ -89,4 +90,11 @@ describe('payments', () => {
     expect(epcPayload(s, r)!.split('\n')).toEqual(['BCD', '002', '1', 'SCT', '', 'Ucet Zlutoucky', 'CZ6508000000192000145399', 'EUR455.00', '', '', 'Zaloha 2700001 Jana Testova']);
     expect(ascii('Příliš*žluťoučký')).toBe('Priliszlutoucky');
   });
+});
+
+describe('phone prefix', () => {
+  it.each([['+420 777 111 222', 'CZ'], ['00421 900 111 222', 'SK'], ['+385 91 123 4567', 'HR'], ['+44 (0)7700 900123', 'GB'], ['+7 701 111 2233', 'KZ'], ['+1 212 555 0100', 'US']])(
+    '%s → %s', (n, c) => { expect(phoneCountry(n)).toBe(c); expect(validPhone(n)).toBe(true); });
+  it.each(['777 111 222', '420 777 111 222', '+777 111 222', '+420 777 111', '+420 call me 777111222', '+999 777 111 222', ''])(
+    'rejects %s', n => expect(validPhone(n)).toBe(false));
 });

@@ -28,6 +28,13 @@ In dev mode:
 - `/admin/?today=2027-07-01` pretends another day (overdue flags, storno %);
 - `GET /api/admin-dev/cron?now=2027-07-01T10:00:00Z` runs the hourly job.
 
+## Guests
+
+**Správa → Hosté** groups confirmed and past stays by email (by phone without an email), see
+`src/guests.ts`. Nationality is estimated from the phone prefix (`src/phone.ts`) until the host
+sets it; that and the note are stored in `guest_profiles`. New phone numbers need an
+international prefix (web form and back-office).
+
 ## Reservation workflow
 
 1. The guest picks dates → `POST /api/reservations` → status **pending**. The days are blocked

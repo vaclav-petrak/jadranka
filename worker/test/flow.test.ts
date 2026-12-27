@@ -14,7 +14,7 @@ const settle = () => new Promise(r => setTimeout(r, 50));
 beforeEach(async () => {
   await new Promise(r => setTimeout(r, 100));   // let the previous test's background emails finish
   await seed();
-  await env.DB.exec('DELETE FROM events; DELETE FROM outbox; DELETE FROM reservations; DELETE FROM prices; DELETE FROM photos;');
+  await env.DB.exec('DELETE FROM guest_profiles; DELETE FROM events; DELETE FROM outbox; DELETE FROM reservations; DELETE FROM prices; DELETE FROM photos;');
   await seed();   // restore prices changed by earlier tests
 });
 
@@ -215,5 +215,94 @@ describe('English version', () => {
     expect(en).toContain('hreflang="cs" href="https://example.test/apartman-1"');
     const cs = await (await SELF.fetch('https://example.test/apartman-1')).text();
     expect(cs).toContain('alt="Kuchyň"');
+  });
+});
+
+describe('exchange rate shown with CZK amounts', () => {
+  const setRate = (rate: string, date: string) => env.DB.batch([
+    env.DB.prepare("INSERT INTO settings (key, value) VALUES ('eur_czk', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(rate),
+    env.DB.prepare("INSERT INTO settings (key, value) VALUES ('eur_czk_date', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(date),
+  ]);
+  const mail = async (kind: string) => (await outbox()).filter(m => m.kind === kind).at(-1)!.html.replace(/\u00a0/g, ' ');
+  const detail = async (id: number) => (await json(await SELF.fetch(`https://example.test/api/admin/reservations/${id}`))).reservation;
+
+  it('locks rate and date at approval and shows them in guest emails', async () => {
+    await setRate('24.47', '2026-12-23');
+    await post('/api/reservations', guest());
+    const { id } = (await env.DB.prepare('SELECT id FROM reservations').first<{ id: number }>())!;
+    expect((await detail(id)).rate).toEqual({ rate: 24.47, date: '2026-12-23', locked: false });
+    await post(`/api/admin/reservations/${id}/approve`, {});
+    await setRate('26', '2027-01-04');   // later changes must not affect this booking
+    expect(await mail('guest_approved')).toContain('1 € = 24,47 Kč (ze dne 23. 12. 2026)');
+    await post(`/api/admin/reservations/${id}/paid`, { amount: 11134, currency: 'CZK' });
+    expect(await mail('guest_paid')).toContain('1 € = 24,47 Kč (ze dne 23. 12. 2026)');
+    expect((await detail(id)).rate).toEqual({ rate: 24.47, date: '2026-12-23', locked: true });
+  });
+
+  it('manual booking in English; no rate in the receipt of a EUR payment', async () => {
+    await setRate('24.435', '2026-11-25');
+    const { reservation: r } = await json(await post('/api/admin/reservations', {
+      kind: 'manual', apartment_id: 'a1', arrival: d('08-01'), departure: d('08-05'), name: 'Eve', email: 'eve@example.test', lang: 'en', notify: true,
+    }));
+    expect(await mail('guest_approved')).toContain('€1 = CZK 24.435 (as of 25 Nov 2026)');
+    await post(`/api/admin/reservations/${r.id}/paid`, { amount: r.deposit_eur, currency: 'EUR' });
+    expect(await mail('guest_paid')).not.toContain('exchange rate');
+  });
+
+  it('dates a hand-typed rate today, but keeps the date when the rate is unchanged', async () => {
+    await setRate('24.47', '2026-12-23');
+    const put = async (eur_czk: string) => json(await SELF.fetch('https://example.test/api/admin/settings', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eur_czk }),
+    }));
+    expect((await put('24.47')).eur_czk_date).toBe('2026-12-23');
+    const changed = await put('25');
+    expect(changed.eur_czk).toBe(25);
+    expect(changed.eur_czk_date).not.toBe('2026-12-23');
+  });
+});
+
+describe('guest list', () => {
+  const book = async (md: [string, string], over: Record<string, unknown> = {}) => (await json(await post('/api/admin/reservations', {
+    kind: 'manual', apartment_id: 'a1', arrival: d(md[0]), departure: d(md[1]), name: 'Eva', email: 'eva@example.test', phone: '+421 900 111 222', ...over,
+  }))).reservation;
+  const guests = async (q = '') => (await json(await SELF.fetch(`https://example.test/api/admin/guests${q}`))).guests;
+  const send = (method: string, path: string, body: unknown) => SELF.fetch(`https://example.test/api/admin${path}`, {
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+
+  it('groups stays, separates past ones and leaves out open and cancelled requests', async () => {
+    await book(['07-01', '07-05']);
+    await book(['08-01', '08-05'], { email: 'EVA@example.test' });
+    const gone = await book(['09-01', '09-05'], { email: 'gone@example.test' });
+    await post(`/api/admin/reservations/${gone.id}/cancel`, { notify: false });
+    await post('/api/reservations', guest({ from: d('07-10'), to: d('07-15') }));
+    const list = await guests(`?today=${d('07-05')}`);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ past_count: 1, past_total_eur: 4 * 130, nationality: 'SK', nationality_set: false });
+    expect(list[0].stays.map((s: { past: boolean }) => s.past)).toEqual([true, false]);
+  });
+
+  it('saves nationality and note, resets to the estimate, and survives an email correction', async () => {
+    const r = await book(['07-01', '07-05']);
+    const key = (await guests())[0].key;
+    expect((await send('PUT', '/guests', { key, nationality: 'CZ', note: 'Má psa' })).status).toBe(200);
+    expect((await send('PATCH', `/reservations/${r.id}`, { email: 'eva2@example.test' })).status).toBe(200);
+    expect((await guests())[0]).toMatchObject({ key: 'e:eva2@example.test', nationality: 'CZ', nationality_set: true, note: 'Má psa' });
+    expect((await env.DB.prepare('SELECT COUNT(*) n FROM guest_profiles').first<{ n: number }>())!.n).toBe(1);
+    await send('PUT', '/guests', { key: 'e:eva2@example.test', nationality: null, note: '' });
+    expect((await guests())[0]).toMatchObject({ nationality: 'SK', nationality_set: false, note: '' });
+    expect((await send('PUT', '/guests', { key: 'e:eva2@example.test', nationality: 'XX' })).status).toBe(400);
+    expect((await send('PUT', '/guests', { key: 'e:nobody@example.test' })).status).toBe(404);
+  });
+
+  it('requires a phone prefix, but keeps old numbers editable', async () => {
+    const web = await post('/api/reservations', guest({ phone: '777 111 222' }));
+    expect(web.status).toBe(400);
+    expect((await json(web)).code).toBe('phone');
+    expect((await post('/api/admin/reservations', { kind: 'manual', apartment_id: 'a1', arrival: d('07-01'), departure: d('07-05'), phone: '777111222' })).status).toBe(400);
+    const r = await book(['07-01', '07-05']);
+    await env.DB.prepare("UPDATE reservations SET phone = '777 111 222' WHERE id = ?").bind(r.id).run();
+    expect((await send('PATCH', `/reservations/${r.id}`, { phone: '777 111 222', name: 'Eva N.' })).status).toBe(200);
+    expect((await send('PATCH', `/reservations/${r.id}`, { phone: '777 111 333' })).status).toBe(400);
   });
 });

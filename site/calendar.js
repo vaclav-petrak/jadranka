@@ -24,7 +24,7 @@
       free: 'Volné', booked: 'Obsazeno',
       name: 'Jméno a příjmení', nameErr: 'Zadejte prosím jméno.',
       email: 'E-mail', emailErr: 'Zadejte platný e-mail.',
-      phone: 'Telefon', phoneErr: 'Zadejte platné telefonní číslo.',
+      phone: 'Telefon (s předvolbou)', phoneErr: 'Zadejte číslo i s předvolbou, např. +420 777 123 456.',
       message: 'Text vašeho dotazu…', messagePh: 'Text vašeho dotazu',
       consent: 'Souhlasím s <a href="podminky.html" target="_blank" rel="noopener">podmínkami ubytování</a>.',
       consentErr: 'Bez souhlasu s podmínkami nelze poptávku odeslat.',
@@ -54,7 +54,7 @@
       free: 'Available', booked: 'Booked',
       name: 'Full name', nameErr: 'Please enter your name.',
       email: 'Email', emailErr: 'Please enter a valid email address.',
-      phone: 'Phone', phoneErr: 'Please enter a valid phone number (with country code).',
+      phone: 'Phone (with country code)', phoneErr: 'Please include the country code, e.g. +44 7700 900123.',
       message: 'Your message…', messagePh: 'Your message',
       consent: 'I agree to the <a href="podminky.html" target="_blank" rel="noopener">terms of stay</a>.',
       consentErr: 'You need to agree to the terms to send the request.',
@@ -75,6 +75,7 @@
       codes: {
         taken: 'Sorry, these dates have just been booked by someone else. Please choose different dates.',
         invalid: 'Please check the selected dates and the form.',
+        phone: 'Please enter your phone number with a valid country code, e.g. +44 7700 900123.',
         captcha: 'The anti-spam check failed. Please refresh the page and try again.',
       },
       nights: n => `${n} ${n === 1 ? 'night' : 'nights'}`,
@@ -230,7 +231,7 @@
             <span class="res-field-error">${T.emailErr}</span>
           </label>
           <label class="res-field">${T.phone}
-            <input type="tel" name="phone" autocomplete="tel">
+            <input type="tel" name="phone" autocomplete="tel" placeholder="${LANG === 'cs' ? '+420 777 123 456' : '+44 7700 900123'}">
             <span class="res-field-error">${T.phoneErr}</span>
           </label>
           <label class="res-field res-full">${T.message}
@@ -519,7 +520,7 @@
     const VALIDATORS = {
       name: v => v.trim().length > 0,
       email: v => /^\S+@\S+\.\S+$/.test(v.trim()),
-      phone: v => /^\d{9,}$/.test(v.replace(/[\s()+-]/g, '')),
+      phone: v => /^(\+|00)[1-9]\d{8,14}$/.test(v.replace(/\(0\)/g, '').replace(/[\s()./-]/g, '')),
     };
 
     function showError(text) {

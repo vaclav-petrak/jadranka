@@ -8,7 +8,9 @@ import { addDays, isIsoDate, todayPrague } from './dates';
 import { loadPricing } from './pricing';
 import { storno } from './storno';
 import { EDITABLE_SETTINGS, loadSettings, saveSettings } from './settings';
-import { depositCzk } from './payments';
+import { depositCzk, rateInfo } from './payments';
+import { COUNTRIES, PHONE_ERROR, validPhone } from './phone';
+import { isCountry, listGuests, saveProfile } from './guests';
 import * as R from './reservations';
 
 type Ctx = { Bindings: Env; Variables: { admin: string } };
@@ -26,12 +28,13 @@ const today = (c: { env: Env; req: { query: (k: string) => string | undefined } 
   return isDev(c.env) && isIsoDate(t) ? t : todayPrague();
 };
 
-function decorate(r: Reservation, t: string, s: { storno_fixed_czk: number; eur_czk: number }) {
+function decorate(r: Reservation, t: string, s: { storno_fixed_czk: number; eur_czk: number; eur_czk_date: string }) {
   return {
     ...r,
     overdue: r.status === 'approved' && !!r.deposit_due && r.deposit_due < t,
     pending_hours: r.status === 'pending' ? Math.floor((Date.now() - Date.parse(r.created_at)) / 3_600_000) : null,
     deposit_czk: depositCzk(r, s.eur_czk),
+    rate: rateInfo(r, s),
     storno: r.status === 'deposit_paid' ? storno(r, t, s.storno_fixed_czk, s.eur_czk) : null,
   };
 }
@@ -140,6 +143,7 @@ admin.post('/reservations', async c => {
   const status = (kind === 'block' ? 'blocked'
     : ['approved', 'deposit_paid'].includes(String(b.status)) ? b.status : 'approved') as Status;
   if (!isIsoDate(b.arrival) || !isIsoDate(b.departure)) return c.json({ error: 'Neplatné datum.' }, 400);
+  if (kind === 'manual' && str(b.phone, 50) && !validPhone(str(b.phone, 50)!)) return c.json({ error: PHONE_ERROR }, 400);
   const r = await R.createReservation(c.env, {
     apartment_id: String(b.apartment_id), arrival: b.arrival, departure: b.departure,
     name: str(b.name, 200), email: str(b.email, 200), phone: str(b.phone, 50), message: '',
@@ -210,6 +214,11 @@ admin.patch('/reservations/:id', async c => {
   if (b.lang !== undefined) e.lang = asLang(b.lang);
   if (typeof b.deposit_eur === 'number') e.deposit_eur = b.deposit_eur;
   if (b.deposit_due === null || isIsoDate(b.deposit_due)) e.deposit_due = b.deposit_due as string | null;
+  // Old numbers without a prefix may stay; a changed one needs it.
+  const phone = str(b.phone, 50);
+  if (phone && !validPhone(phone) && phone !== (await R.getReservation(c.env.DB, Number(c.req.param('id'))))?.phone) {
+    return c.json({ error: PHONE_ERROR }, 400);
+  }
   for (const k of ['name', 'email', 'phone', 'host_note'] as const) {
     const v = str(b[k]);
     if (v !== undefined) e[k] = v;
@@ -323,12 +332,28 @@ admin.delete('/photos/:id', async c => {
   return c.json({ ok: true });
 });
 
+// --- Guests -----------------------------------------------------------------
+admin.get('/guests', async c => c.json({ guests: await listGuests(c.env.DB, today(c)), countries: COUNTRIES }));
+// The key holds an email or a phone number, so it travels in the body, not in the URL.
+admin.put('/guests', async c => {
+  const b = await c.req.json<{ key?: string; nationality?: string | null; note?: string }>();
+  if (b.nationality && !isCountry(b.nationality)) return c.json({ error: 'Neznámá země.' }, 400);
+  const guest = (await listGuests(c.env.DB, today(c))).find(g => g.key === b.key);
+  if (!guest) return c.json({ error: 'Host nenalezen.' }, 404);
+  await saveProfile(c.env.DB, guest.key, b.nationality || null, str(b.note, 5000) ?? '');
+  return c.json({ ok: true });
+});
+
 // --- Settings ---------------------------------------------------------------
 admin.get('/settings', async c => c.json(await loadSettings(c.env.DB)));
 admin.put('/settings', async c => {
   const b = await c.req.json<Record<string, unknown>>();
   const values: Record<string, string> = {};
   for (const k of EDITABLE_SETTINGS) if (b[k] !== undefined) values[k] = String(b[k]).trim();
+  // A rate typed in by hand is dated today, not with the date of the last ČNB rate.
+  if (values.eur_czk !== undefined && Number(values.eur_czk) !== (await loadSettings(c.env.DB)).eur_czk) {
+    values.eur_czk_date = todayPrague();
+  }
   await saveSettings(c.env.DB, values);
   return c.json(await loadSettings(c.env.DB));
 });

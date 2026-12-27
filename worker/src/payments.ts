@@ -14,6 +14,12 @@ export const compactIban = (s: string) => s.replace(/\s+/g, '').toUpperCase();
 export const depositCzk = (r: Pick<Reservation, 'deposit_eur' | 'rate_czk'>, fallbackRate: number) =>
   Math.round(r.deposit_eur * (r.rate_czk || fallbackRate));
 
+/** The rate behind the CZK amounts: locked at approval, until then today's one. */
+export const rateInfo = (r: Pick<Reservation, 'rate_czk' | 'rate_date'>, s: Pick<Settings, 'eur_czk' | 'eur_czk_date'>) =>
+  r.rate_czk
+    ? { rate: r.rate_czk, date: r.rate_date, locked: true }
+    : { rate: s.eur_czk, date: s.eur_czk_date || null, locked: false };
+
 export const fmtEur = (n: number) => `${n.toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} €`;
 export const fmtCzk = (n: number) => `${Math.round(n).toLocaleString('cs-CZ')} Kč`;
 
