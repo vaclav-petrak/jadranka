@@ -864,7 +864,7 @@
     const groups = [...new Set(pages.map(pageName))];
     const photos = data.photos.filter(p => p.scope === photoScope);
     const scope = scopes.find(s => s.scope === photoScope);
-    const src = p => '/' + (p.thumb || p.src);
+    const src = p => '/' + (p.thumb || p.src.replace(/^photos\//, 'photos/small/'));
 
     view.innerHTML = `
       <div class="section-head"><h2>Fotky</h2>

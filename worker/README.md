@@ -28,6 +28,13 @@ In dev mode:
 - `/admin/?today=2027-07-01` pretends another day (overdue flags, storno %);
 - `GET /api/admin-dev/cron?now=2027-07-01T10:00:00Z` runs the hourly job.
 
+## Static photos
+
+After adding a JPEG to `site/photos/`, run `npm run photos` (the original is overwritten, so keep
+a copy elsewhere). It compresses the photo to max 2000 px and creates the 800 px version in
+`site/photos/small/`, which galleries and cards load; the lightbox opens the large one. Photos
+uploaded in the back-office get both sizes in the browser.
+
 ## Guests
 
 **Správa → Hosté** groups confirmed and past stays by email (by phone without an email), see

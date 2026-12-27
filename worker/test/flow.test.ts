@@ -130,7 +130,7 @@ describe('HTML rewriting', () => {
     const html = await (await SELF.fetch('https://example.test/apartman-1')).text();
     expect(html).toContain('data-price="a1:peak">99<');
     expect(html).toContain('data-price-range="a1">90–99 EUR<');
-    expect(html).toMatch(/data-photos="a1"><div class="gal-photo"><img src="\/media\/a1\/x\.jpg" alt="Nová &lt;fotka&gt;"/);
+    expect(html).toMatch(/data-photos="a1"><div class="gal-photo"><img src="\/media\/a1\/x\.jpg" alt="Nová &lt;fotka&gt;" srcset="\/media\/a1\/x\.jpg"/);
     expect(html).toContain('hreflang="en" href="https://example.test/en/apartman-1"');
   });
 });

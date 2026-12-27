@@ -17,6 +17,11 @@ export function counterpartPath(path: string): { cs: string; en: string } {
   return { cs, en: cs === '/' ? '/en/' : `/en${cs}` };
 }
 
+/** Small version for the gallery grid; the lightbox opens the full `src`. */
+export function smallSrc(p: Pick<Photo, 'src' | 'thumb'>): string {
+  return `/${p.thumb ?? p.src.replace(/^photos\//, 'photos/small/')}`;
+}
+
 export async function rewriteHtml(env: Env, res: Response, url: URL): Promise<Response> {
   const lang = pageLang(url.pathname);
   const cfg = await loadPricing(env.DB);
@@ -57,7 +62,7 @@ export async function rewriteHtml(env: Env, res: Response, url: URL): Promise<Re
       const scope = el.getAttribute('data-photos') ?? '';
       if (!known.has(scope)) return;
       const html = (byScope.get(scope) ?? []).map(p =>
-        `<div class="gal-photo"><img src="/${esc(p.src)}" alt="${esc(lang === 'en' ? p.alt_en || p.alt : p.alt)}" loading="lazy"></div>`).join('\n');
+        `<div class="gal-photo"><img src="/${esc(p.src)}" alt="${esc(lang === 'en' ? p.alt_en || p.alt : p.alt)}" srcset="${esc(smallSrc(p))}" loading="lazy"></div>`).join('\n');
       el.setInnerContent(html, { html: true });
     },
   });

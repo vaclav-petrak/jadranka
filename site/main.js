@@ -134,6 +134,7 @@ if (lb) {
       b.className = 'lightbox-thumb';
       b.setAttribute('aria-label', img.alt || photoLabel(i + 1));
       const t = document.createElement('img');
+      t.srcset = img.srcset;   // small version, so the filmstrip never loads the large ones
       t.src = img.src;
       t.alt = '';
       t.loading = 'lazy';
